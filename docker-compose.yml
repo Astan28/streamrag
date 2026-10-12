@@ -25,6 +25,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/streamrag
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       OLLAMA_BASE_URL: http://host.docker.internal:11434
+      # published on the host loopback only, see ports
+      SERVER_ADDRESS: 0.0.0.0
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
