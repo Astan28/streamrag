@@ -1,0 +1,43 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #1c2024;
+  background: #f6f7f8;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+input {
+  flex: 1 1 12rem;
+}
+
+input,
+button {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+
+#message {
+  min-height: 1.5rem;
+}
+
+#message.error {
+  color: #b42318;
+}
+
+video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}

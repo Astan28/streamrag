@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StreamRAG</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>StreamRAG</h1>
+    <form id="start-form">
+      <label for="file-name">Plik z folderu media/</label>
+      <input id="file-name" required placeholder="lecture.mp4">
+      <button>Uruchom transmisję</button>
+    </form>
+    <p id="message" role="status"></p>
+    <video id="video" controls playsinline></video>
+  </main>
+  <script src="vendor/hls-1.7.5.light.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
