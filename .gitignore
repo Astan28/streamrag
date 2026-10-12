@@ -1,0 +1,12 @@
+target/
+.env
+
+# local media, generated HLS and models
+media/*
+!media/.gitkeep
+data/
+models/
+
+.idea/
+*.iml
+.vscode/
