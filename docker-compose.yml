@@ -16,15 +16,57 @@ services:
       timeout: 3s
       retries: 10
 
+  whisper-model:
+    image: &whisper-image ghcr.io/ggml-org/whisper.cpp@sha256:7a2de719380b636ee4e59504b63870853e60b348fa3e206f50e765809af132ad
+    volumes:
+      - ./models:/models
+    # the image entrypoint is "bash -c", so the script is a single argument
+    command:
+      - |
+        set -e
+        fetch() { [ -f "/models/$$2" ] || { curl -fL -o "/models/$$2.part" "https://huggingface.co/$$1/resolve/main/$$2" && mv "/models/$$2.part" "/models/$$2"; }; }
+        fetch ggerganov/whisper.cpp ggml-large-v3-turbo-q5_0.bin
+        fetch ggml-org/whisper-vad ggml-silero-v6.2.0.bin
+
+  whisper:
+    image: *whisper-image
+    depends_on:
+      whisper-model:
+        condition: service_completed_successfully
+    volumes:
+      - ./models:/models:ro
+    command:
+      - >-
+        exec whisper-server --host 0.0.0.0 --port 8080
+        -m /models/ggml-large-v3-turbo-q5_0.bin
+        --vad-model /models/ggml-silero-v6.2.0.bin
+    ports:
+      - "127.0.0.1:8178:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
   app:
     build: .
     depends_on:
       postgres:
         condition: service_healthy
+      whisper:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/streamrag
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       OLLAMA_BASE_URL: http://host.docker.internal:11434
+      WHISPER_URL: http://whisper:8080
       # published on the host loopback only, see ports
       SERVER_ADDRESS: 0.0.0.0
     extra_hosts:

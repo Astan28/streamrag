@@ -14,7 +14,9 @@ async function fetchJson(url, options) {
   const response = await fetch(url, options);
   const body = await response.json();
   if (!response.ok) {
-    throw new Error(body.detail || `Błąd ${response.status}`);
+    const error = new Error(body.detail || `Błąd ${response.status}`);
+    error.problem = body;
+    throw error;
   }
   return body;
 }
@@ -45,6 +47,8 @@ function play(url) {
 }
 
 async function open(streamId, playlistUrl) {
+  // Keeping the id in the URL lets a page refresh rejoin the stream.
+  history.replaceState(null, '', `?stream=${streamId}`);
   showMessage('Czekam na pierwszy segment…');
   await waitForPlaylist(streamId, playlistUrl);
   showMessage('');
@@ -61,11 +65,16 @@ form.addEventListener('submit', async event => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fileName: fileName.value.trim() }),
     });
-    // Keeping the id in the URL lets a page refresh rejoin the stream.
-    history.replaceState(null, '', `?stream=${streamId}`);
     await open(streamId, playlistUrl);
   } catch (error) {
     showMessage(error.message, true);
+    // Only one stream can run at a time, so offer the one that already does.
+    if (error.problem?.status === 409 && error.problem.streamId) {
+      const link = document.createElement('a');
+      link.href = `?stream=${encodeURIComponent(error.problem.streamId)}`;
+      link.textContent = 'Dołącz do trwającej transmisji';
+      message.append(' ', link);
+    }
   } finally {
     button.disabled = false;
   }

@@ -1,8 +1,11 @@
 package dev.streamrag.stream;
 
-import static org.hamcrest.Matchers.endsWith;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -12,12 +15,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
-import java.util.function.IntConsumer;
 
+import com.jayway.jsonpath.JsonPath;
 import dev.streamrag.TestcontainersConfiguration;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -28,6 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -52,31 +56,58 @@ class StreamApiTests {
 	@MockitoBean
 	HlsTranscoder transcoder;
 
+	@MockitoBean
+	SegmentSink.Factory sinks;
+
+	private final Process ffmpeg = mock();
+	private final SegmentSink sink = mock();
+
 	@DynamicPropertySource
 	static void folders(DynamicPropertyRegistry registry) {
 		registry.add("streamrag.stream.media-dir", () -> temp.toString());
 		registry.add("streamrag.stream.hls-dir", () -> temp.resolve("hls").toString());
 	}
 
+	@BeforeEach
+	void setUp() throws Exception {
+		Files.writeString(temp.resolve("lecture.mp4"), "");
+		when(transcoder.start(any(), any())).thenReturn(ffmpeg);
+		when(sinks.open(any(), any())).thenReturn(sink);
+	}
+
 	@Test
-	void startsStreamAndTracksItsStatus() throws Exception {
-		Files.createFile(temp.resolve("lecture.mp4"));
+	void completesAfterAllSegmentsAreProcessed() throws Exception {
+		when(transcoder.start(any(), any())).thenAnswer(call -> {
+			Path outputDir = call.getArgument(1);
+			Files.writeString(outputDir.resolve("index.m3u8"), """
+					#EXTM3U
+					#EXTINF:6.0,
+					segment_00000.ts
+					#EXT-X-ENDLIST
+					""");
+			return ffmpeg; // the mock reports exit code 0
+		});
 
-		mvc.perform(start("lecture.mp4"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.streamId").isNotEmpty())
-				.andExpect(jsonPath("$.playlistUrl", endsWith("/index.m3u8")));
+		String id = startStream();
 
-		var outputDir = ArgumentCaptor.forClass(Path.class);
-		var onExit = ArgumentCaptor.forClass(IntConsumer.class);
-		verify(transcoder).start(any(), outputDir.capture(), onExit.capture());
-		String id = outputDir.getValue().getFileName().toString();
+		awaitStatus(id, "COMPLETED");
+		verify(sink).accept(new HlsSegment("segment_00000.ts", 0, 6_000));
+		verify(sink).finish();
+	}
 
+	@Test
+	void allowsOnlyOneActiveStream() throws Exception {
+		when(ffmpeg.isAlive()).thenReturn(true);
+		String id = startStream();
 		expectStatus(id, "PROCESSING");
-		onExit.getValue().accept(1);
-		expectStatus(id, "FAILED");
-		onExit.getValue().accept(0);
-		expectStatus(id, "COMPLETED");
+
+		expectProblem(start("lecture.mp4"), 409).andExpect(jsonPath("$.streamId").value(id));
+
+		when(ffmpeg.isAlive()).thenReturn(false);
+		awaitStatus(id, "FAILED");
+		String next = startStream();
+		assertThat(next).isNotEqualTo(id);
+		awaitStatus(next, "FAILED");
 	}
 
 	@Test
@@ -116,10 +147,23 @@ class StreamApiTests {
 		expectProblem(get("/hls/" + UUID.randomUUID() + "/index.m3u8"), 404);
 	}
 
+	private String startStream() throws Exception {
+		String response = mvc.perform(start("lecture.mp4"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		String id = JsonPath.read(response, "$.streamId");
+		assertThat(JsonPath.<String>read(response, "$.playlistUrl")).isEqualTo("/hls/" + id + "/index.m3u8");
+		return id;
+	}
+
 	private static RequestBuilder start(String fileName) {
 		return post("/api/streams")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"fileName\": \"" + fileName + "\"}");
+	}
+
+	private void awaitStatus(String id, String expected) {
+		await().untilAsserted(() -> expectStatus(id, expected));
 	}
 
 	private void expectStatus(String id, String expected) throws Exception {
@@ -129,8 +173,8 @@ class StreamApiTests {
 				.andExpect(jsonPath("$.indexedUntilMs").value(0));
 	}
 
-	private void expectProblem(RequestBuilder request, int expected) throws Exception {
-		mvc.perform(request)
+	private ResultActions expectProblem(RequestBuilder request, int expected) throws Exception {
+		return mvc.perform(request)
 				.andExpect(status().is(expected))
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(jsonPath("$.status").value(expected));

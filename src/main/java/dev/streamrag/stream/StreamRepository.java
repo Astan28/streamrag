@@ -34,6 +34,10 @@ class StreamRepository {
 		return jdbc.sql("UPDATE streams SET status = 'FAILED' WHERE status = 'PROCESSING'").update();
 	}
 
+	Optional<UUID> findActive() {
+		return jdbc.sql("SELECT id FROM streams WHERE status = 'PROCESSING'").query(UUID.class).optional();
+	}
+
 	Optional<StreamInfo> find(UUID id) {
 		return jdbc.sql("""
 				SELECT s.status,

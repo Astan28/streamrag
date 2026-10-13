@@ -62,3 +62,41 @@ Format: choice, alternatives, reason.
 - **Choice:** `hls.js` 1.7.5 (light build) committed under `static/vendor`.
 - **Alternatives:** CDN; WebJar.
 - **Reason:** works offline, pins the version, adds no build dependency.
+
+## 010. One active stream, enforced by the database
+
+- **Choice:** a partial unique index on `streams (status) WHERE status = 'PROCESSING'`; a second start gets 409
+  with the id of the running stream.
+- **Alternatives:** a check in Java before the insert; a semaphore.
+- **Reason:** check-then-insert lets two simultaneous requests through, the index does not. The limit protects
+  the CPU (FFmpeg) and the GPU shared by Whisper and Ollama.
+
+## 011. whisper.cpp server with `large-v3-turbo-q5_0` on CUDA
+
+- **Choice:** the official `main-cuda` image pinned by digest, model and VAD downloaded by a one-shot service.
+- **Alternatives:** `medium`, full-size `large-v3`, a hosted API.
+- **Reason:** about 1 GB of VRAM, so the LLM still has room. A 30 s window took 0.3-3.5 s, against a new
+  window every 24 s. The first request after start took 39 s, hence the 90 s timeout.
+- **Trade-off:** Compose needs an NVIDIA GPU.
+
+## 012. Voice activity detection is on
+
+- **Choice:** Silero VAD built into whisper.cpp.
+- **Reason:** for a silent 30 s window Whisper returned "Thank you."; with VAD it returned nothing.
+  Invented text would become searchable and could be cited.
+
+## 013. Midpoint rule plus an overlap check for duplicates
+
+- **Choice:** the middle of the shared segment separates two windows and a fragment belongs to the window
+  containing its midpoint. In addition, a fragment is dropped when more than half of it (or of the last stored
+  fragment, whichever is shorter) covers the same time.
+- **Alternatives:** the midpoint rule alone; merging by word timestamps or text similarity.
+- **Reason:** the rule alone assumes both windows split speech identically. In a 100 s live test 2 of 4 borders
+  still produced a clear duplicate.
+
+## 014. Transcription runs on the thread that polls the playlist
+
+- **Choice:** one thread: poll, extract audio, transcribe, store.
+- **Alternatives:** a queue between a watcher and workers.
+- **Reason:** the `event` playlist already is a durable queue. If Whisper is slow, the next poll simply finds
+  more segments, in order.

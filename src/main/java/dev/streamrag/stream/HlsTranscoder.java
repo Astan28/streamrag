@@ -2,12 +2,12 @@ package dev.streamrag.stream;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.function.IntConsumer;
 
 import dev.streamrag.config.StreamProperties;
 import jakarta.annotation.PreDestroy;
@@ -24,20 +24,21 @@ class HlsTranscoder {
 
 	private final String ffmpeg;
 	private final Set<Process> running = ConcurrentHashMap.newKeySet();
-	private volatile boolean stopping;
 
 	HlsTranscoder(StreamProperties properties) {
 		this.ffmpeg = properties.ffmpeg();
 	}
 
-	/** Starts FFmpeg and returns immediately; {@code onExit} receives the exit code. */
-	void start(Path input, Path outputDir, IntConsumer onExit) throws IOException {
+	/** Starts FFmpeg and returns immediately. */
+	Process start(Path input, Path outputDir) throws IOException {
 		Process process = new ProcessBuilder(command(input))
 				.directory(outputDir.toFile())
 				.redirectErrorStream(true)
 				.start();
 		running.add(process);
-		Thread.ofPlatform().name("ffmpeg-" + process.pid()).daemon().start(() -> supervise(process, onExit));
+		process.onExit().thenRun(() -> running.remove(process));
+		Thread.ofPlatform().name("ffmpeg-" + process.pid()).daemon().start(() -> logOutput(process));
+		return process;
 	}
 
 	private List<String> command(Path input) {
@@ -56,29 +57,17 @@ class HlsTranscoder {
 				HlsFiles.PLAYLIST);
 	}
 
-	private void supervise(Process process, IntConsumer onExit) {
-		int exitCode = -1;
-		try {
-			// an undrained pipe fills up and blocks FFmpeg
-			try (BufferedReader output = process.inputReader()) {
-				output.lines().forEach(line -> log.warn("ffmpeg[{}] {}", process.pid(), line));
-			}
-			exitCode = process.waitFor();
-		} catch (Exception e) {
-			log.error("Lost control of ffmpeg[{}]", process.pid(), e);
-			process.destroyForcibly();
-		} finally {
-			running.remove(process);
-		}
-		if (!stopping) {
-			log.info("ffmpeg[{}] exited with code {}", process.pid(), exitCode);
-			onExit.accept(exitCode);
+	/** An undrained pipe fills up and blocks FFmpeg. */
+	private static void logOutput(Process process) {
+		try (BufferedReader output = process.inputReader()) {
+			output.lines().forEach(line -> log.warn("ffmpeg[{}] {}", process.pid(), line));
+		} catch (IOException | UncheckedIOException e) {
+			log.debug("ffmpeg[{}] output closed", process.pid(), e);
 		}
 	}
 
 	@PreDestroy
 	void stopAll() throws InterruptedException {
-		stopping = true;
 		List<Process> processes = List.copyOf(running);
 		processes.forEach(Process::destroy);
 		for (Process process : processes) {
