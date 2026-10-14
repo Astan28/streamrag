@@ -100,3 +100,17 @@ Format: choice, alternatives, reason.
 - **Alternatives:** a queue between a watcher and workers.
 - **Reason:** the `event` playlist already is a durable queue. If Whisper is slow, the next poll simply finds
   more segments, in order.
+
+## 015. Chunks of about 45 s with a 10 s overlap, closed early by silence
+
+- **Choice:** close at 45 s, never exceed 60 s, repeat the last 10 s; cut only between Whisper fragments. A chunk
+  also closes once 60 s have passed since its start, even if nobody speaks.
+- **Alternatives:** fixed token counts; semantic chunking.
+- **Reason:** time-based chunks give citations of a predictable length. Without the silence rule the last words
+  before a long pause would stay unsearchable until someone speaks again.
+- **Trade-off:** in sparse conversation chunks can be shorter than 30 s.
+
+## 016. Indexing is idempotent through the chunk index
+
+- **Choice:** `ON CONFLICT (stream_id, chunk_index) DO UPDATE`.
+- **Reason:** chunking is deterministic, so repeating the same transcript overwrites the same rows.

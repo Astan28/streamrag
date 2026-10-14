@@ -23,17 +23,19 @@ class StreamTranscription implements SegmentSink {
 	private final AudioExtractor audio;
 	private final Transcriber transcriber;
 	private final TranscriptRepository repository;
+	private final TranscriptSink sink;
 	private final Duration retryDelay;
 	private final WindowAssembler windows = new WindowAssembler();
 	private TranscriptFragment lastStored;
 
 	StreamTranscription(UUID streamId, Path segmentDir, AudioExtractor audio, Transcriber transcriber,
-			TranscriptRepository repository, Duration retryDelay) {
+			TranscriptRepository repository, TranscriptSink sink, Duration retryDelay) {
 		this.streamId = streamId;
 		this.segmentDir = segmentDir;
 		this.audio = audio;
 		this.transcriber = transcriber;
 		this.repository = repository;
+		this.sink = sink;
 		this.retryDelay = retryDelay;
 	}
 
@@ -51,6 +53,7 @@ class StreamTranscription implements SegmentSink {
 		if (window.isPresent()) {
 			process(window.get());
 		}
+		sink.finish();
 	}
 
 	private void process(AudioWindow window) throws InterruptedException {
@@ -66,6 +69,7 @@ class StreamTranscription implements SegmentSink {
 		}
 		log.info("Stream {}: window {}-{} ms gave {} fragment(s)", streamId, window.startMs(), window.endMs(),
 				fragments.size());
+		sink.accept(fragments, Math.min(window.ownedUntilMs(), window.endMs()));
 	}
 
 	/** A window that keeps failing leaves a gap in the transcript instead of stopping the stream. */
@@ -93,20 +97,22 @@ class StreamTranscription implements SegmentSink {
 		private final AudioExtractor audio;
 		private final Transcriber transcriber;
 		private final TranscriptRepository repository;
+		private final TranscriptSink.Factory sinks;
 		private final TranscriptionProperties properties;
 
 		Factory(AudioExtractor audio, Transcriber transcriber, TranscriptRepository repository,
-				TranscriptionProperties properties) {
+				TranscriptSink.Factory sinks, TranscriptionProperties properties) {
 			this.audio = audio;
 			this.transcriber = transcriber;
 			this.repository = repository;
+			this.sinks = sinks;
 			this.properties = properties;
 		}
 
 		@Override
 		public SegmentSink open(UUID streamId, Path segmentDir) {
 			return new StreamTranscription(streamId, segmentDir, audio, transcriber, repository,
-					properties.retryDelay());
+					sinks.open(streamId), properties.retryDelay());
 		}
 	}
 }

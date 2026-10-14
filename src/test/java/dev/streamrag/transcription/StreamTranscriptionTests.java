@@ -24,9 +24,10 @@ class StreamTranscriptionTests {
 	private final UUID streamId = UUID.randomUUID();
 	private final Transcriber transcriber = mock();
 	private final TranscriptRepository repository = mock();
+	private final TranscriptSink sink = mock();
 	private final List<TranscriptFragment> stored = new ArrayList<>();
 	private final StreamTranscription transcription = new StreamTranscription(streamId, Path.of("."),
-			mock(AudioExtractor.class), transcriber, repository, Duration.ZERO);
+			mock(AudioExtractor.class), transcriber, repository, sink, Duration.ZERO);
 
 	@BeforeEach
 	void collectStoredFragments() {
@@ -71,6 +72,8 @@ class StreamTranscriptionTests {
 		play(2);
 
 		assertThat(stored).containsExactly(fragment(0, 1_000, "ok"));
+		verify(sink).accept(stored, 12_000);
+		verify(sink).finish();
 	}
 
 	@Test
