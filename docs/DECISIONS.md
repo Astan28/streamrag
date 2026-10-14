@@ -114,3 +114,45 @@ Format: choice, alternatives, reason.
 
 - **Choice:** `ON CONFLICT (stream_id, chunk_index) DO UPDATE`.
 - **Reason:** chunking is deterministic, so repeating the same transcript overwrites the same rows.
+
+## 017. Hybrid search with Reciprocal Rank Fusion
+
+- **Choice:** 20 vector and 20 full-text candidates, `score = sum(1 / (60 + rank))`, top 5 go to the LLM.
+- **Alternatives:** a weighted sum of normalised scores; a reranker model.
+- **Reason:** cosine distance and `ts_rank` are on different scales. RRF needs only positions and no tuning.
+
+## 018. Question words are joined with OR
+
+- **Choice:** our own `tsquery` from letters and digits only, minus a short Polish and English stop word list.
+- **Alternatives:** `plainto_tsquery` and `websearch_to_tsquery`, which join words with AND.
+- **Reason:** a full question almost never appears word for word in one chunk. `ts_rank` still puts chunks with
+  more matching words first.
+
+## 019. Iterative HNSW scans
+
+- **Choice:** `hnsw.iterative_scan = strict_order` on every connection.
+- **Reason:** the `stream_id` filter is applied after the index scan. When the nearest vectors belong to other
+  streams, a plain scan can return fewer than 20 rows; the iterative one keeps looking.
+
+## 020. The model cites numbers, the backend adds times
+
+- **Choice:** structured output `answerable`, `answer`, `citedFragments`. Unknown numbers are dropped, and an answer
+  left without any valid citation becomes "no answer".
+- **Alternatives:** let the model write `[mm:ss]` itself.
+- **Reason:** a model can invent a time, but not a citation that passes this check. It can still cite a real
+  fragment that does not support the answer; that is not verified.
+
+## 021. Transcript text is treated as untrusted
+
+- **Choice:** rules in the system message; fragments in the user message inside tags, with `<` and `>` escaped.
+- **Reason:** anyone who speaks in the video controls that text. This lowers the risk of prompt injection but does not
+  remove it. The model has no tools, so the worst case is a wrong answer.
+
+## 022. Embeddings run on the CPU
+
+- **Choice:** `num_gpu = 0` for BGE-M3, the GPU is left to Whisper and the LLM.
+- **Alternatives:** everything on the GPU; a smaller LLM.
+- **Reason:** with 8 GB Ollama had to swap BGE-M3 and Qwen on every question. Direct measurements: embedding plus
+  chat took about 10 s with swapping and 4 s without.
+- **Trade-off:** about 0.5 s per embedding, irrelevant for one chunk every 35 s or so. `Embedder` is the one class
+  tied to Ollama.

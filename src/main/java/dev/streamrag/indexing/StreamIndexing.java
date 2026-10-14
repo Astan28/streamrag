@@ -3,11 +3,11 @@ package dev.streamrag.indexing;
 import java.util.List;
 import java.util.UUID;
 
+import dev.streamrag.config.Embedder;
 import dev.streamrag.transcription.TranscriptFragment;
 import dev.streamrag.transcription.TranscriptSink;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.stereotype.Component;
 
 /** Makes the transcript of one stream searchable while the stream is still running. */
@@ -16,13 +16,13 @@ class StreamIndexing implements TranscriptSink {
 	private static final Logger log = LoggerFactory.getLogger(StreamIndexing.class);
 
 	private final UUID streamId;
-	private final EmbeddingModel embeddings;
+	private final Embedder embedder;
 	private final ChunkRepository repository;
 	private final Chunker chunker = new Chunker();
 
-	StreamIndexing(UUID streamId, EmbeddingModel embeddings, ChunkRepository repository) {
+	StreamIndexing(UUID streamId, Embedder embedder, ChunkRepository repository) {
 		this.streamId = streamId;
-		this.embeddings = embeddings;
+		this.embedder = embedder;
 		this.repository = repository;
 	}
 
@@ -42,7 +42,7 @@ class StreamIndexing implements TranscriptSink {
 	/** Spring AI retries the call; a chunk that still fails is skipped instead of stopping the stream. */
 	private void index(Chunk chunk) {
 		try {
-			repository.save(streamId, chunk, embeddings.embed(chunk.text()));
+			repository.save(streamId, chunk, embedder.embed(chunk.text()));
 			log.info("Stream {}: indexed chunk {} ({}-{} ms)", streamId, chunk.index(), chunk.startMs(),
 					chunk.endMs());
 		} catch (RuntimeException e) {
@@ -54,17 +54,17 @@ class StreamIndexing implements TranscriptSink {
 	@Component
 	static class Factory implements TranscriptSink.Factory {
 
-		private final EmbeddingModel embeddings;
+		private final Embedder embedder;
 		private final ChunkRepository repository;
 
-		Factory(EmbeddingModel embeddings, ChunkRepository repository) {
-			this.embeddings = embeddings;
+		Factory(Embedder embedder, ChunkRepository repository) {
+			this.embedder = embedder;
 			this.repository = repository;
 		}
 
 		@Override
 		public TranscriptSink open(UUID streamId) {
-			return new StreamIndexing(streamId, embeddings, repository);
+			return new StreamIndexing(streamId, embedder, repository);
 		}
 	}
 }

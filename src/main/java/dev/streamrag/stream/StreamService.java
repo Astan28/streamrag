@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-class StreamService {
+public class StreamService {
 
 	private static final Logger log = LoggerFactory.getLogger(StreamService.class);
 	private static final Duration POLL_INTERVAL = Duration.ofSeconds(1);
@@ -77,7 +77,7 @@ class StreamService {
 		return id;
 	}
 
-	StreamInfo get(UUID id) {
+	public StreamInfo get(UUID id) {
 		return repository.find(id)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown stream: " + id));
 	}

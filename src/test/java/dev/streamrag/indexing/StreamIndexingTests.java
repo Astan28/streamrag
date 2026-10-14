@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.UUID;
 
 import dev.streamrag.TestcontainersConfiguration;
+import dev.streamrag.config.Embedder;
 import dev.streamrag.transcription.TranscriptFragment;
 import dev.streamrag.transcription.TranscriptSink;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -30,13 +30,13 @@ class StreamIndexingTests {
 	TranscriptSink.Factory sinks;
 
 	@MockitoBean
-	EmbeddingModel embeddings;
+	Embedder embedder;
 
 	private final UUID streamId = UUID.randomUUID();
 
 	@BeforeEach
 	void setUp() {
-		when(embeddings.embed(anyString())).thenReturn(new float[1024]);
+		when(embedder.embed(anyString())).thenReturn(new float[1024]);
 		jdbc.sql("INSERT INTO streams (id, file_name, status) VALUES (?, 'lecture.mp4', 'COMPLETED')")
 				.param(streamId)
 				.update();
@@ -55,7 +55,7 @@ class StreamIndexingTests {
 
 	@Test
 	void skipsAChunkThatCannotBeEmbedded() {
-		when(embeddings.embed("pierwszy")).thenThrow(new IllegalStateException("Ollama is down"));
+		when(embedder.embed("pierwszy")).thenThrow(new IllegalStateException("Ollama is down"));
 		TranscriptSink sink = sinks.open(streamId);
 
 		sink.accept(List.of(new TranscriptFragment(0, 5_000, "pierwszy")), 70_000);
