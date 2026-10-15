@@ -1,14 +1,31 @@
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
+  line-height: 1.5;
   color: #1c2024;
   background: #f6f7f8;
 }
 
 main {
-  max-width: 960px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: 1rem 1.5rem;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 1rem;
+}
+
+header {
+  grid-column: 1 / -1;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
 }
 
 form {
@@ -19,7 +36,8 @@ form {
 }
 
 input {
-  flex: 1 1 12rem;
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 input,
@@ -30,14 +48,83 @@ button {
 
 #message {
   min-height: 1.5rem;
+  margin: 0.5rem 0 0;
 }
 
-#message.error {
+.error {
   color: #b42318;
 }
 
 video {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   background: #000;
+}
+
+#index-status {
+  margin: 0.5rem 0 0;
+  color: #596069;
+}
+
+#chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: min(70vh, 40rem);
+}
+
+#conversation {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+#conversation li {
+  margin-bottom: 1.25rem;
+}
+
+#conversation p {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-weight: 600;
+}
+
+.pending {
+  color: #596069;
+}
+
+.citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.citations button {
+  padding: 0.125rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #chat {
+    height: auto;
+  }
 }

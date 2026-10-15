@@ -9,14 +9,30 @@
 </head>
 <body>
   <main>
-    <h1>StreamRAG</h1>
-    <form id="start-form">
-      <label for="file-name">Plik z folderu media/</label>
-      <input id="file-name" required placeholder="lecture.mp4">
-      <button>Uruchom transmisję</button>
-    </form>
-    <p id="message" role="status"></p>
-    <video id="video" controls playsinline></video>
+    <header>
+      <h1>StreamRAG</h1>
+      <form id="start-form">
+        <label for="file-name">Plik z folderu media/</label>
+        <input id="file-name" required placeholder="lecture.mp4">
+        <button>Uruchom transmisję</button>
+      </form>
+      <p id="message" role="status"></p>
+    </header>
+
+    <section aria-label="Transmisja">
+      <video id="video" controls playsinline></video>
+      <p id="index-status" role="status"></p>
+    </section>
+
+    <section id="chat" aria-label="Pytania">
+      <ol id="conversation" aria-live="polite"></ol>
+      <form id="ask-form">
+        <label for="question" class="visually-hidden">Pytanie</label>
+        <input id="question" required maxlength="1000" autocomplete="off" disabled
+               placeholder="O co chcesz zapytać?">
+        <button disabled>Zapytaj</button>
+      </form>
+    </section>
   </main>
   <script src="vendor/hls-1.7.5.light.min.js"></script>
   <script src="app.js"></script>
