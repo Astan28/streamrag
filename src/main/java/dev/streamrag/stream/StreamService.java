@@ -10,7 +10,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,15 +40,6 @@ public class StreamService {
 		this.transcoder = transcoder;
 		this.sinks = sinks;
 		this.repository = repository;
-	}
-
-	/** FFmpeg dies with the application, so whatever was in progress can no longer finish. */
-	@PostConstruct
-	void failInterruptedStreams() {
-		int count = repository.failUnfinished();
-		if (count > 0) {
-			log.warn("Marked {} interrupted stream(s) as FAILED", count);
-		}
 	}
 
 	@PreDestroy
@@ -95,7 +85,7 @@ public class StreamService {
 				log.error("Stream {}: FFmpeg exited with code {}", id, exitCode);
 			}
 		} catch (InterruptedException e) {
-			// shutting down; the next start marks this stream as failed
+			// shutting down; the next start marks this stream as failed, see InterruptedStreams
 			Thread.currentThread().interrupt();
 			return;
 		} catch (Exception e) {

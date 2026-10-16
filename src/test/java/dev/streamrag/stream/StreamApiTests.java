@@ -48,7 +48,7 @@ class StreamApiTests {
 	HlsFiles hlsFiles;
 
 	@Autowired
-	StreamService service;
+	InterruptedStreams interruptedStreams;
 
 	@Autowired
 	StreamRepository repository;
@@ -115,7 +115,7 @@ class StreamApiTests {
 		UUID id = UUID.randomUUID();
 		repository.insert(id, "lecture.mp4");
 
-		service.failInterruptedStreams();
+		interruptedStreams.markAsFailed();
 
 		expectStatus(id.toString(), "FAILED");
 	}
