@@ -3,8 +3,10 @@
 StreamRAG transcribes and indexes an HLS video stream while it is playing, so you can ask questions about what has been
 said so far. Every answer links to its source as `[mm:ss]`, and a click on the link moves the player to that moment.
 
-<!-- TODO: demo GIF -->
-*Demo GIF: to be added.*
+![Demo: a question about the talk is answered with a citation, a click on it moves the player to 01:55, and a question the talk has not answered is refused](docs/demo.gif)
+
+*Unedited speed. Video: excerpt from a talk by Leo Antunes, DENOG17,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source and changes](#evaluation-recording).*
 
 ## How it works
 
@@ -144,7 +146,8 @@ To repeat it after a completed stream of the evaluated file:
 
 "Edge-of-Your-Seat Streaming: inside waipu's terabit-scale live-video CDN" by Leo Antunes, DENOG17,
 [media.ccc.de](https://media.ccc.de/v/denog17-75852-edge-of-your-seat-streaming-inside-waipu-s-terrabit-scale-live-video-cdn),
-licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recording is not part of this repository. Changes:
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recording is not part of this repository,
+except for a short silent excerpt in the demo GIF, cropped and scaled down. Changes:
 the app re-encodes it to HLS and transcribes it automatically. The speaker and the organisers have no connection to this project.
 
 ## Limitations
