@@ -88,7 +88,8 @@ The full list with alternatives is in [docs/DECISIONS.md](docs/DECISIONS.md). Th
 - **The LLM never writes timestamps.** It returns fragment numbers, and the backend maps them to times and drops
   numbers that do not exist. An answer without a valid citation is shown as "no answer".
 - **Overlapping audio windows.** Whisper gets 30 s windows with a 6 s overlap, so words at a border are not cut. The
-  middle of the overlap decides which window a fragment belongs to.
+  next window continues after the last stored words, which it finds by comparing text, because Whisper splits and times
+  the same speech differently in each window.
 - **Voice activity detection.** Without it Whisper returned "Thank you." for 30 s of silence, and that would have become
   searchable.
 - **The playlist is the queue.** One thread polls it and does all the processing. If transcription is slow, segments

@@ -5,10 +5,10 @@ import java.util.List;
 import dev.streamrag.stream.HlsSegment;
 
 /**
- * Consecutive segments transcribed together. Neighbouring windows overlap, so each one owns only the
- * fragments whose midpoint lies in {@code [ownedFromMs, ownedUntilMs)}.
+ * Consecutive segments transcribed together. Neighbouring windows overlap. A fragment whose midpoint lies
+ * after {@code ownedUntilMs} is left to the next window, which hears it with more context.
  */
-record AudioWindow(List<HlsSegment> segments, long ownedFromMs, long ownedUntilMs) {
+record AudioWindow(List<HlsSegment> segments, long ownedUntilMs) {
 
 	long startMs() {
 		return segments.getFirst().startMs();
@@ -19,8 +19,7 @@ record AudioWindow(List<HlsSegment> segments, long ownedFromMs, long ownedUntilM
 	}
 
 	boolean owns(TranscriptFragment fragment) {
-		long midpoint = midpoint(fragment.startMs(), fragment.endMs());
-		return midpoint >= ownedFromMs && midpoint < ownedUntilMs;
+		return midpoint(fragment.startMs(), fragment.endMs()) < ownedUntilMs;
 	}
 
 	static long midpoint(long startMs, long endMs) {

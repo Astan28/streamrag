@@ -87,6 +87,8 @@ Format: choice, alternatives, reason.
 
 ## 013. Midpoint rule plus an overlap check for duplicates
 
+*Superseded by 023.*
+
 - **Choice:** the middle of the shared segment separates two windows and a fragment belongs to the window
   containing its midpoint. In addition, a fragment is dropped when more than half of it (or of the last stored
   fragment, whichever is shorter) covers the same time.
@@ -156,3 +158,16 @@ Format: choice, alternatives, reason.
   chat took about 10 s with swapping and 4 s without.
 - **Trade-off:** about 0.5 s per embedding, irrelevant for one chunk every 35 s or so. `Embedder` is the one class
   tied to Ollama.
+
+## 023. Windows are joined by words, not by time
+
+- **Choice:** a window stores the fragments whose midpoint lies before the middle of the shared segment. The next
+  window looks for the last stored words in its own text and continues right after them, even inside a fragment. If
+  no words match, it continues after the end time of the last stored fragment.
+- **Alternatives:** the midpoint rule with an overlap check (013); cutting at word timestamps.
+- **Reason:** 013 lost speech. Whisper split the shared 6 s differently in two windows, so a fragment could have its
+  midpoint on the wrong side in both, or be dropped as a duplicate because it contained a short stored one. Replaying
+  the same Whisper output of a 28 min talk against a transcript made in one pass, missing words fell from 297 to 177
+  of 4631 and extra words from 127 to 122. The rest is mostly different wording between two Whisper runs.
+- **Why not word timestamps:** with VAD on, whisper.cpp returned word times that do not count the removed silence,
+  several seconds off the fragment times.

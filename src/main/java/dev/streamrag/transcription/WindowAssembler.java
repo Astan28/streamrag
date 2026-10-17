@@ -8,14 +8,13 @@ import dev.streamrag.stream.HlsSegment;
 
 /**
  * Groups segments into windows of five that share one segment with the next window. The middle of the
- * shared segment is the border between them.
+ * shared segment is the border up to which a window owns its text.
  */
 class WindowAssembler {
 
 	static final int WINDOW_SEGMENTS = 5;
 
 	private final List<HlsSegment> pending = new ArrayList<>();
-	private long ownedFromMs = Long.MIN_VALUE;
 
 	Optional<AudioWindow> add(HlsSegment segment) {
 		pending.add(segment);
@@ -23,10 +22,9 @@ class WindowAssembler {
 			return Optional.empty();
 		}
 		long border = AudioWindow.midpoint(segment.startMs(), segment.endMs());
-		var window = new AudioWindow(List.copyOf(pending), ownedFromMs, border);
+		var window = new AudioWindow(List.copyOf(pending), border);
 		pending.clear();
 		pending.add(segment);
-		ownedFromMs = border;
 		return Optional.of(window);
 	}
 
@@ -38,7 +36,7 @@ class WindowAssembler {
 		if (pending.isEmpty()) {
 			return Optional.empty();
 		}
-		var window = new AudioWindow(List.copyOf(pending), ownedFromMs, Long.MAX_VALUE);
+		var window = new AudioWindow(List.copyOf(pending), Long.MAX_VALUE);
 		pending.clear();
 		return Optional.of(window);
 	}

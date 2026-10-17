@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import dev.streamrag.stream.HlsSegment;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +60,57 @@ class StreamTranscriptionTests {
 		play(8);
 
 		assertThat(stored).containsExactly(fragment(25_300, 28_600, "the first law of motion"),
-				fragment(28_500, 30_200, "and the second"));
+				fragment(28_600, 30_200, "and the second"));
+	}
+
+	@Test
+	void keepsWordsOfAFragmentWithItsMidpointBeforeTheBorder() throws Exception {
+		// the second window joins both sentences, midpoint 26.7 s, so no window would own the memory constraint
+		when(transcriber.transcribe(any()))
+				.thenReturn(List.of(fragment(22_000, 25_000, "That's the one constraint you have."),
+						fragment(25_000, 30_000, "The other"), fragment(29_000, 30_000, "constraint")))
+				.thenReturn(List.of(fragment(0, 5_400, "you have. The other constraint is memory."),
+						fragment(5_400, 8_000, "So you can't")));
+
+		play(8);
+
+		assertThat(texts()).isEqualTo("That's the one constraint you have. The other constraint is memory. So you can't");
+	}
+
+	@Test
+	void keepsTheRestOfALongFragmentThatContainsTheLastStoredOne() throws Exception {
+		when(transcriber.transcribe(any()))
+				.thenReturn(List.of(fragment(24_500, 27_540, "It was -- it grew fast.")))
+				.thenReturn(List.of(fragment(70, 7_230, "It grew fast, it grew well enough to deliver our first"),
+						fragment(7_230, 9_000, "million customers")));
+
+		play(8);
+
+		assertThat(texts())
+				.isEqualTo("It was -- it grew fast. it grew well enough to deliver our first million customers");
+	}
+
+	@Test
+	void continuesByTimeWhenTheWindowsHeardDifferentWords() throws Exception {
+		when(transcriber.transcribe(any()))
+				.thenReturn(List.of(fragment(24_000, 27_000, "completely misheard phrase")))
+				.thenReturn(List.of(fragment(0, 6_000, "one two three four five six")));
+
+		play(8);
+
+		assertThat(stored).containsExactly(fragment(24_000, 27_000, "completely misheard phrase"),
+				fragment(27_000, 30_000, "four five six"));
+	}
+
+	@Test
+	void doesNotMistakeARepeatedPhraseMuchLaterForTheOverlap() throws Exception {
+		when(transcriber.transcribe(any()))
+				.thenReturn(List.of(fragment(20_000, 23_000, "thank you")))
+				.thenReturn(List.of(fragment(5_000, 8_000, "new topic"), fragment(20_000, 21_000, "thank you")));
+
+		play(8);
+
+		assertThat(texts()).isEqualTo("thank you new topic thank you");
 	}
 
 	@Test
@@ -93,6 +144,10 @@ class StreamTranscriptionTests {
 			transcription.accept(new HlsSegment("s" + i, i * 6_000L, (i + 1) * 6_000L));
 		}
 		transcription.finish();
+	}
+
+	private String texts() {
+		return stored.stream().map(TranscriptFragment::text).collect(Collectors.joining(" "));
 	}
 
 	private static TranscriptFragment fragment(long startMs, long endMs, String text) {

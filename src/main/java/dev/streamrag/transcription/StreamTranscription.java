@@ -26,7 +26,7 @@ class StreamTranscription implements SegmentSink {
 	private final TranscriptSink sink;
 	private final Duration retryDelay;
 	private final WindowAssembler windows = new WindowAssembler();
-	private TranscriptFragment lastStored;
+	private final WindowStitcher stitcher = new WindowStitcher();
 
 	StreamTranscription(UUID streamId, Path segmentDir, AudioExtractor audio, Transcriber transcriber,
 			TranscriptRepository repository, TranscriptSink sink, Duration retryDelay) {
@@ -57,16 +57,13 @@ class StreamTranscription implements SegmentSink {
 	}
 
 	private void process(AudioWindow window) throws InterruptedException {
-		List<TranscriptFragment> fragments = transcribe(window).stream()
+		List<TranscriptFragment> heard = transcribe(window).stream()
 				.map(fragment -> fragment.shiftedBy(window.startMs()))
 				.filter(fragment -> !fragment.text().isBlank())
-				.filter(window::owns)
-				.filter(fragment -> !fragment.repeats(lastStored))
 				.toList();
+		List<TranscriptFragment> fragments = stitcher.newPart(heard).stream().filter(window::owns).toList();
 		repository.insert(streamId, fragments);
-		if (!fragments.isEmpty()) {
-			lastStored = fragments.getLast();
-		}
+		stitcher.stored(fragments);
 		log.info("Stream {}: window {}-{} ms gave {} fragment(s)", streamId, window.startMs(), window.endMs(),
 				fragments.size());
 		sink.accept(fragments, Math.min(window.ownedUntilMs(), window.endMs()));
