@@ -39,7 +39,7 @@ async function fetchJson(url, options) {
   const response = await fetch(url, options);
   const body = await response.json();
   if (!response.ok) {
-    const error = new Error(body.detail || `Błąd ${response.status}`);
+    const error = new Error(body.detail || `Error ${response.status}`);
     error.problem = body;
     throw error;
   }
@@ -61,7 +61,7 @@ async function waitForPlaylist(streamId, url) {
   while (!(await fetch(url)).ok) {
     const { status } = await fetchJson(`/api/streams/${streamId}`);
     if (status === 'FAILED') {
-      throw new Error('Nie udało się przetworzyć nagrania.');
+      throw new Error('The recording could not be processed.');
     }
     await sleep(1000);
   }
@@ -73,7 +73,7 @@ function play(url) {
   hls = new Hls({ startPosition: 0 });
   hls.on(Hls.Events.ERROR, (_, data) => {
     if (data.fatal) {
-      showMessage(`Błąd odtwarzania: ${data.details}`, true);
+      showMessage(`Playback error: ${data.details}`, true);
     }
   });
   hls.loadSource(url);
@@ -88,8 +88,8 @@ async function trackIndexing(streamId) {
       if (streamId !== currentStream) {
         return;
       }
-      const indexed = indexedUntilMs > 0 ? `Zaindeksowano do ${formatTime(indexedUntilMs)}` : 'Nic jeszcze nie zaindeksowano';
-      const suffix = { COMPLETED: ' (koniec transmisji)', FAILED: ' (transmisja przerwana)' }[status] ?? '';
+      const indexed = indexedUntilMs > 0 ? `Indexed up to ${formatTime(indexedUntilMs)}` : 'Nothing indexed yet';
+      const suffix = { COMPLETED: ' (stream ended)', FAILED: ' (stream interrupted)' }[status] ?? '';
       indexStatus.textContent = indexed + suffix;
       question.disabled = askButton.disabled = indexedUntilMs === 0;
       if (status !== 'PROCESSING') {
@@ -99,7 +99,7 @@ async function trackIndexing(streamId) {
       if (error.problem?.status === 404) {
         return;
       }
-      indexStatus.textContent = 'Nie można odczytać stanu indeksowania.';
+      indexStatus.textContent = 'Could not read the indexing status.';
     }
     await sleep(POLL_MS);
   }
@@ -110,7 +110,7 @@ async function open(streamId, playlistUrl) {
   conversation.replaceChildren();
   // Keeping the id in the URL lets a page refresh rejoin the stream.
   history.replaceState(null, '', `?stream=${streamId}`);
-  showMessage('Czekam na pierwszy segment…');
+  showMessage('Waiting for the first segment…');
   trackIndexing(streamId);
   await waitForPlaylist(streamId, playlistUrl);
   showMessage('');
@@ -128,7 +128,7 @@ startForm.addEventListener('submit', async event => {
     showMessage(error.message, true);
     // Only one stream can run at a time, so offer the one that already does.
     if (error.problem?.status === 409 && error.problem.streamId) {
-      const link = element('a', '', 'Dołącz do trwającej transmisji');
+      const link = element('a', '', 'Join the running stream');
       link.href = `?stream=${encodeURIComponent(error.problem.streamId)}`;
       message.append(' ', link);
     }
@@ -148,14 +148,14 @@ function citationButton({ startMs, endMs, text }) {
   const button = element('button', '', `[${formatTime(startMs)}]`);
   button.type = 'button';
   button.title = text;
-  button.setAttribute('aria-label', `Przewiń do ${formatTime(startMs)}, fragment do ${formatTime(endMs)}`);
+  button.setAttribute('aria-label', `Jump to ${formatTime(startMs)}, passage ends at ${formatTime(endMs)}`);
   button.addEventListener('click', () => seekTo(startMs));
   return button;
 }
 
 function renderAnswer(item, { answerable, answer, citations }) {
   if (!answerable) {
-    item.append(element('p', 'pending', 'Nie ma odpowiedzi w dotychczas zaindeksowanej części nagrania.'));
+    item.append(element('p', 'pending', 'No answer in the part of the recording indexed so far.'));
     return;
   }
   const sources = element('div', 'citations', '');
@@ -171,7 +171,7 @@ askForm.addEventListener('submit', async event => {
   }
   const streamId = currentStream;
   const item = element('li', '', '');
-  const pending = element('p', 'pending', 'Szukam odpowiedzi…');
+  const pending = element('p', 'pending', 'Looking for an answer…');
   item.append(element('p', 'question', text), pending);
   conversation.append(item);
   item.scrollIntoView({ block: 'end' });

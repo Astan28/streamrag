@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,25 +12,25 @@
     <header>
       <h1>StreamRAG</h1>
       <form id="start-form">
-        <label for="file-name">Plik z folderu media/</label>
+        <label for="file-name">File in the media/ folder</label>
         <input id="file-name" required placeholder="lecture.mp4">
-        <button>Uruchom transmisję</button>
+        <button>Start stream</button>
       </form>
       <p id="message" role="status"></p>
     </header>
 
-    <section aria-label="Transmisja">
+    <section aria-label="Stream">
       <video id="video" controls playsinline></video>
       <p id="index-status" role="status"></p>
     </section>
 
-    <section id="chat" aria-label="Pytania">
+    <section id="chat" aria-label="Questions">
       <ol id="conversation" aria-live="polite"></ol>
       <form id="ask-form">
-        <label for="question" class="visually-hidden">Pytanie</label>
+        <label for="question" class="visually-hidden">Question</label>
         <input id="question" required maxlength="1000" autocomplete="off" disabled
-               placeholder="O co chcesz zapytać?">
-        <button disabled>Zapytaj</button>
+               placeholder="What would you like to ask?">
+        <button disabled>Ask</button>
       </form>
     </section>
   </main>
