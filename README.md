@@ -8,6 +8,12 @@ said so far. Every answer links to its source as `[mm:ss]`, and a click on the l
 *Unedited speed. Video: excerpt from a talk by Leo Antunes, DENOG17,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source and changes](#evaluation-recording).*
 
+**Measured on a 28-minute talk:** the right passage is in the top 5 for 92% of questions, 20 of 24 answers were correct, and
+5 of 6 unanswerable questions were refused. [Details and limits](#results)
+
+**Stack:** Java 21, Spring Boot, Spring AI, PostgreSQL + pgvector, whisper.cpp, Ollama (BGE-M3, Qwen3), FFmpeg, hls.js,
+Docker Compose, Testcontainers
+
 ## How it works
 
 ```mermaid
@@ -167,3 +173,9 @@ the app re-encodes it to HLS and transcribes it automatically. The speaker and t
 - A reranker model after RRF
 - Polish lemmatisation for full-text search
 - Lower-latency transport with Media over QUIC (MoQ)
+
+## License
+
+The code is available under the [MIT License](LICENSE). The talk excerpt in the demo GIF stays under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the bundled hls.js under
+[its own license](src/main/resources/static/vendor/hls-LICENSE.txt).
