@@ -99,16 +99,53 @@ The full list with alternatives is in [docs/DECISIONS.md](docs/DECISIONS.md). Th
 
 ## Results
 
-*Not measured yet. The evaluation set has to be checked against the recording by a human first; the program refuses to
-run before that.*
+Measured on one 28-minute English talk ([credits](#evaluation-recording)), streamed live through the whole
+pipeline. Full output: [eval/results.md](eval/results.md), questions: [eval/questions.json](eval/questions.json).
 
-The evaluation uses 24 questions with a known answer interval and 6 questions the recording does not answer. It compares
-vector, full-text and hybrid search (Recall@5, MRR) and measures correct refusals and the delay from speech to
-searchable text. To run it after a completed stream of the evaluated file:
+| Search | Recall@5 | MRR |
+|---|---|---|
+| Vector | 0.917 | 0.776 |
+| Full-text | **0.958** | 0.785 |
+| Hybrid (used by the app) | 0.917 | **0.806** |
+
+| Measure | Result |
+|---|---|
+| Unanswerable questions refused | 5 of 6 |
+| Answerable questions answered | 23 of 24 |
+| Answers that were correct | 20 of 24, plus 1 incomplete |
+| Speech to searchable text | median 38.8 s, p95 61.6 s |
+
+**Hybrid search is not a clear winner.** It ranks the right chunk slightly higher, but finds it for one question fewer than
+full-text search. With 24 questions one question is worth 0.042, so these differences are too small to prove anything.
+
+- *Why hybrid loses questions:* RRF rewards chunks that both searches place fairly well. For question 11 (peak traffic) the
+  right chunk was second in full-text search but outside the vector top 5, for question 2 (the speaker's role) fourth in
+  vector search but outside the full-text top 5. Both fell out of the merged top 5.
+- *Wrong answers:* for question 2 the model made up a role from unrelated chunks instead of refusing. For question 19 it named
+  the CDN itself instead of the caching hierarchy; the retrieval hit there was a chunk that only touches the expected interval,
+  which the metric counts. Question 21 got "HTTP requests" without the query string or header.
+- *Missed refusal:* asked which cloud provider is used, the model answered "the hyperscaler of choice". It invented nothing, but
+  it should have refused.
+
+**How it was checked.** Questions 1-24 were checked against the recording. For questions 25-30 the information was searched for in
+two transcripts, and the passages where it could appear were listened to. Correctness of the answers was judged by reading them, in
+a second run with the same model and data; it is not part of the automatic report.
+
+**What the test does not cover.** One speaker, one language, clear audio, and questions written by someone who knew the transcript.
+Each search passes 20 candidates to RRF, and the talk has only 45 chunks, so retrieval is easier than on a long stream.
+
+To repeat it after a completed stream of the evaluated file:
 
 ```bash
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=eval   # writes eval/results.md
 ```
+
+### Evaluation recording
+
+"Edge-of-Your-Seat Streaming: inside waipu's terabit-scale live-video CDN" by Leo Antunes, DENOG17,
+[media.ccc.de](https://media.ccc.de/v/denog17-75852-edge-of-your-seat-streaming-inside-waipu-s-terrabit-scale-live-video-cdn),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recording is not part of this repository. Changes:
+the app re-encodes it to HLS and transcribes it automatically. The speaker and the organisers have no connection to this project.
 
 ## Limitations
 
